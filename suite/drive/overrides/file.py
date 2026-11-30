@@ -4,7 +4,7 @@ from pathlib import Path
 import frappe
 import mimemapper
 from frappe.core.doctype.file.file import File as FrappeFile
-from frappe.utils import get_files_path, now
+from frappe.utils import get_files_path, get_url, now
 
 from suite.drive.api.activity import create_new_activity_log
 from suite.drive.api.files import get_file_type
@@ -85,6 +85,20 @@ class File(FrappeFile):
                 "Rename Drive files from the Drive interface, not the File form.",
                 frappe.ValidationError,
             )
+
+    def get_site_url_prefix(self) -> str:
+        """This site's URL if `file_url` starts with it (it is stripped later), else "".
+
+        Frappe only added `File.get_site_url_prefix()` after 16.61.0, while this app
+        declares `frappe>=16.0.0`: restore it here so `validate_private_file_access`
+        works on every version the app claims to support. Defer to the framework when
+        it provides it, so its own definition wins wherever it exists.
+        """
+        parent = super()
+        if hasattr(parent, "get_site_url_prefix"):
+            return parent.get_site_url_prefix()
+        site_url = get_url()
+        return site_url if self.file_url.startswith(site_url + "/") else ""
 
     def validate_private_file_access(self):
         """Run before a new File takes an existing file_url: the user must already be
